@@ -1,19 +1,20 @@
-# Format the package, tests, and examples. Pass --check to verify without writing.
+# Format the package, tests, benchmarks, and examples. Pass --check to verify without writing.
 fmt *args:
     #!/usr/bin/env sh
     set -eu
     roc fmt {{args}} package
-    for dir in tests examples; do
+    for dir in tests examples benchmarks; do
         if [ -d "$dir" ]; then
             roc fmt {{args}} "$dir"
         fi
     done
 
-# Type-check the package and every example.
+# Type-check the package, benchmarks, and every example.
 lint:
     #!/usr/bin/env sh
     set -eu
     roc check package/main.roc
+    roc check benchmarks/main.roc
     for example in examples/*.roc; do
         if [ -e "$example" ]; then
             roc check "$example"
@@ -30,6 +31,10 @@ test:
             roc test "$file"
         fi
     done
+
+# Run the distribution speed benchmarks with optimizations enabled.
+bench:
+    roc run --opt=speed benchmarks/main.roc
 
 # Run all checks the same way CI does.
 ci: (fmt "--check") lint test

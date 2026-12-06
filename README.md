@@ -20,6 +20,30 @@ Plans for distributions implementations:
 
 **Note:** A few backend for PRNG already implement a few basic distributions such as uniform and bounded uniform. However, as part of the agnostic property of this package, we only assume a _good_ base PRNG generator for `U64` numbers, and nothing else.
 
+## Benchmarks
+
+`just bench` builds `benchmarks/main.roc` with `--opt=speed` and reports the per-draw time of each distribution. It also measures the raw PRNG step and, for comparison, the backend's own `bool` and bounded integer draws.
+
+The harness draws 10 million values three times and keeps the fastest round. It prints a checksum so the optimizer cannot drop the loops. Distribution parameters are constants, so the timings show steady-state cost, not one-off argument checks.
+
+Sample results from an Apple M1 Pro with Roc 0.1.0:
+
+| Operation | ns/draw |
+| --- | ---: |
+| Raw PRNG step | 1.1 |
+| Backend `bool` | 0.8 |
+| Backend `u64_below(10)` | 1.1 |
+| `u64` wrapper | 1.1 |
+| `uniform` | 1.1 |
+| `bounded_uniform` | 1.1 |
+| `bounded_integer`, range `[0, 10)` | 1.1 |
+| `bounded_integer`, range just above 2^63 | 9.9 |
+| `bernouilli`, p = 0.5 | 1.3 |
+
+The `u64`, `uniform`, `bounded_uniform`, and `bounded_integer` calls cost the same as one raw PRNG step within noise. `bernouilli` costs about 0.5 ns/draw more than the backend's own `bool`. A range that rejects about half of all draws costs about 9x more, which matches the backend's `u64_below` for the same range. That cost comes from rejection sampling, not from this package's abstractions.
+
+Rerun `just bench` on your machine. Timings below roughly 0.2 ns/draw are noise.
+
 ## AI Usage
 
 AI was used to generate specific tests over distribution coverage (ensuring distributions are truly respecting their pdf), library compatibility (respecting the ‘agostic’ part of this library) and benchmarks (we don't want something slow).
