@@ -22,6 +22,13 @@ Plans for distributions implementations:
 
 **Note:** A few backend for PRNG already implement a few basic distributions such as uniform and bounded uniform. However, as part of the agnostic property of this package, we only assume a _good_ base PRNG generator for `U64` numbers, and nothing else.
 
+## Examples
+
+- `examples/roc_prng.roc` wraps roc-prng (SplitMix64).
+- `examples/roc_random.roc` wraps roc-random (PCG).
+
+Each example draws one sample from every distribution. Run one with `roc run examples/roc_prng.roc`.
+
 ## Benchmarks
 
 `just bench` builds `benchmarks/main.roc` with `--opt=speed` and reports the per-draw time of each distribution. It also measures the raw PRNG step and, for comparison, the backend's own `bool` and bounded integer draws.
@@ -51,4 +58,6 @@ Rerun `just bench` on your machine. Timings below roughly 0.2 ns/draw are noise.
 
 ## AI Usage
 
-AI was used to generate specific tests over distribution coverage (ensuring distributions are truly respecting their pdf), library compatibility (respecting the ‘agostic’ part of this library) and benchmarks (we don't want something slow).
+AI was used to generate specific tests over distribution coverage (ensuring distributions are truly respecting their pdf), library compatibility (respecting the ‘agostic’ part of this library), examples and benchmarks (we don't want something slow).
+
+The core of the package is handwritten (exception: the `Log` module was AI-generated based on a well-used algorithm until a proper logarithm functionality can be used).
