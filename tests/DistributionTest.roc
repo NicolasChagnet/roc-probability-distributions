@@ -60,6 +60,17 @@ expect {
 	}
 }
 
+# Bounded uniform rejects NaN, infinite, and too-wide bounds.
+expect {
+	nan = Distribution.bounded_uniform(from_seed(1), (0.0 / 0.0, 1.0))
+	infinity = Distribution.bounded_uniform(from_seed(1), (-F64.infinity, 1.0))
+	too_wide = Distribution.bounded_uniform(from_seed(1), (-F64.highest, F64.highest))
+	match (nan, infinity, too_wide) {
+		(Err(InvalidBounds), Err(InvalidBounds), Err(InvalidBounds)) => 1 == 1
+		_ => 1 == 0
+	}
+}
+
 # Equal bounds are allowed and return that bound.
 expect {
 	(value, _) = unwrap(Distribution.bounded_uniform(from_seed(1), (2.5, 2.5)))

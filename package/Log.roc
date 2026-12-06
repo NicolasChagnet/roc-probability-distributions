@@ -3,9 +3,8 @@
 ## Roc 0.1.0 has no logarithm builtin. This splits x into m * 2^e, keeps m in
 ## [sqrt(2)/2, sqrt(2)], and evaluates ln(m) = 2 * atanh((m - 1) / (m + 1)) with
 ## a series. The result is within one ulp of the correctly rounded value.
-#
-## Note: module built with AI.
 
+## Namespace for logarithm functions.
 Log := [].{
 
 	## Natural logarithm of a float.
@@ -49,6 +48,7 @@ Log := [].{
 
 	## Logarithm of `x` in an arbitrary `base`, i.e. log_base(x).
 	## Returns NaN when `base <= 0`, `base == 1`, or `x < 0`.
+	## The result can be a few ulp off because it divides two logarithms.
 	log : F64, F64 -> F64
 	log = |base, x| {
 		if base <= 0.0 or base == 1.0 {

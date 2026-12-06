@@ -36,5 +36,17 @@ test:
 bench:
     roc run --opt=speed benchmarks/main.roc
 
+# Generate package documentation.
+docs:
+    roc docs package/main.roc
+
+# Build the release bundle into dist/.
+bundle:
+    mkdir -p dist
+    roc bundle package/main.roc --output-dir dist
+
+# Run every check and build the release bundle.
+release-check: ci bundle
+
 # Run all checks the same way CI does.
-ci: (fmt "--check") lint test
+ci: (fmt "--check") lint test docs

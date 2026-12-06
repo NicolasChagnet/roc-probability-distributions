@@ -1,19 +1,21 @@
-## Random state definition
+## Random state wrapper for PRNG backends.
 ##
-## Acts as a wrapper around backend PRNG abstractions for generator, random state, etc.
-## Only assumes the existence of a `next` wrapping functional to generate a random U64
+## Wraps a backend state and a function that produces the next U64. This is the
+## only capability the distributions require from a backend.
 
-## Alias for the output of the `next` function
+## Output of one backend step.
 NextRandomState(state) : { value : U64, state : state }
 
-## Wraps the state and uniform generating function for any PRNG backend.
-## Exposes its own next wrapper around the state.
+## Wraps a backend state and step function.
 RandomState(state) :: { state : state, next : state -> NextRandomState(state) }.{
+
+	## Build a RandomState from an initial state and step function.
 	from : state, (state -> NextRandomState(state)) -> RandomState(state)
 	from = |initial_state, next_fn| {
 		RandomState.({ state: initial_state, next: next_fn })
 	}
 
+	## Draw one U64 and return it with the advanced state.
 	next : RandomState(state) -> NextRandomState(RandomState(state))
 	next = |RandomState.(rng)| {
 		next_fn = rng.next

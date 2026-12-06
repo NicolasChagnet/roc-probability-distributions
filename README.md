@@ -5,9 +5,54 @@ This package is a PRNG-agnostic probability distribution package, so you can gen
 By PRNG-agnostic, we mean that any PRNG backend package you wish to use should be compatible, so long as you can wrap its ‘state’ (seed, generator, etc.) into the provided `RandomState` abstraction.
 From this package's perspective, all the backend needs to do is implement a generator function for random `U64` (from which we derive everything else).
 
+## Requirements
+
+- Roc 0.1.0.
+- A PRNG backend that can produce a `U64` stream. The examples use roc-prng (SplitMix64) and roc-random (PCG).
+
+## Usage
+
+Add the release bundle next to your backend in the app header:
+
+```roc
+app [main!] {
+    pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+    prng: "https://github.com/niclas-ahden/roc-prng/releases/download/0.4.1/C3JpBYoPwC9SN5aweoh1Dux2K3iy4vfMTdAsWooE1HF5.tar.zst",
+    wprng: "https://github.com/NicolasChagnet/roc-probability-distributions/releases/download/v0.1.0/<bundle-hash>.tar.zst",
+}
+```
+
+Open the [v0.1.0 release](https://github.com/NicolasChagnet/roc-probability-distributions/releases/tag/v0.1.0), copy the `.tar.zst` asset URL, and replace `<bundle-hash>`. Roc requires the bundle filename to be its content hash, so keep the full hash in the URL. CI uploads the bundle as the `package-bundle` artifact on main and pull requests. The Release workflow uploads `release-bundle` and publishes the same file.
+
+Wrap the backend once, then thread the returned state:
+
+```roc
+import pf.Stdout
+import prng.Random as Prng
+import wprng.Distribution
+import wprng.RandomState
+
+advance = |seed| {
+    (value, next) = seed.step()
+    { value, state: next }
+}
+
+main! = |_args| {
+    rng0 = RandomState.from(Prng.seed(42), advance)
+    (value, _) = Distribution.uniform(rng0)
+    Stdout.line!("uniform: ${F64.to_str(value)}")
+}
+```
+
+`examples/roc_prng.roc` and `examples/roc_random.roc` are complete runnable versions that draw from every distribution.
+
+The API uses the inverse CDF where practical. `geometric` and `geometric_exact` return the number of trials until the first success, so their support starts at 1. `binomial` requires `n >= 1`. `bounded_uniform` requires finite bounds with a finite difference. `bounded_integer` gives up after 1000 rejected draws with `MaxRecursion`.
+
+`wprng.Log` exposes `ln` and `log(base, x)` for F64. `ln` is within 1 ulp of the correctly rounded value. `log` divides two logarithms, so it can be a few ulp off.
+
 ## Roadmap
 
-Plans for distributions implementations:
+Planned distributions:
 
 - [x] Bernouilli
 - [x] Binomial
@@ -20,7 +65,7 @@ Plans for distributions implementations:
 - [x] Bounded integer [a, b)
 - [ ] Uniform weighted choice
 
-**Note:** A few backend for PRNG already implement a few basic distributions such as uniform and bounded uniform. However, as part of the agnostic property of this package, we only assume a _good_ base PRNG generator for `U64` numbers, and nothing else.
+**Note:** A few backends already implement basic distributions such as uniform and bounded uniform. However, this package only assumes a _good_ base PRNG generator for `U64` numbers, and nothing else.
 
 ## Examples
 
@@ -58,6 +103,10 @@ Rerun `just bench` on your machine. Timings below roughly 0.2 ns/draw are noise.
 
 ## AI Usage
 
-AI was used to generate specific tests over distribution coverage (ensuring distributions are truly respecting their pdf), library compatibility (respecting the ‘agostic’ part of this library), examples and benchmarks (we don't want something slow).
+AI generated tests for distribution coverage (checking that samples follow their PDF), backend compatibility, examples, and benchmarks.
 
-The core of the package is handwritten (exception: the `Log` module was AI-generated based on a well-used algorithm until a proper logarithm functionality can be used).
+The core of the package is handwritten. The `Log` module was AI-generated from a well-known algorithm; replace it when Roc provides a built-in logarithm.
+
+## License
+
+Apache-2.0. See [LICENSE.md](LICENSE.md).

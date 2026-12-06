@@ -29,3 +29,16 @@ jobs:
 
       - name: Run checks
         run: just ci
+
+      - name: Build package bundle
+        run: |
+          mkdir -p dist
+          roc bundle package/main.roc --output-dir dist
+          ls -l dist
+
+      - name: Upload package bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-bundle
+          path: dist/*.tar.zst
+          if-no-files-found: error

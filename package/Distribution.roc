@@ -1,13 +1,23 @@
-## Implementations of distributions based on the wrapped random state.
-## All distributions are derived from generating random U64 integers.
-## As much as possible, uses the inverse CDF to convert from uniform random variables to target distributions.
+## Probability distributions over a wrapped random state.
+##
+## Every distribution consumes a `RandomState` and returns the sample with the
+## next state. All randomness comes from the backend's U64 stream. Distributions
+## use the inverse CDF where practical.
+##
+## Try-returning functions report:
+## - `InvalidProbability`: the probability is NaN or outside [0, 1].
+## - `InvalidBounds`: the bounds are NaN, infinite, inverted, or too wide.
+## - `InvalidTrialsNumber`: binomial was called with n = 0.
+## - `MaxRecursion`: bounded_integer rejected 1000 draws in a row.
+## - `ComputationError`: the geometric result does not fit in U64.
 
 import RandomState
 import Log
 
+## Namespace for the distribution functions.
 Distribution(state) :: {}.{
 
-	## Direct unbounded integer distribution (passthrough of the PRNG)
+	## One raw U64 draw from the backend.
 	u64 : RandomState(state) -> (U64, RandomState(state))
 	u64 = |rng| {
 		{ value: random_u64, state: next_state } = rng.next()
@@ -23,20 +33,25 @@ Distribution(state) :: {}.{
 		(random_f64, next_state)
 	}
 
-	## Bounded uniform distribution [a, b)
+	## Uniform F64 in [min(a, b), max(a, b)).
+	## Bounds must be finite and their difference must be finite.
 	bounded_uniform : RandomState(state), (F64, F64) -> Try((F64, RandomState(state)), [InvalidBounds])
 	bounded_uniform = |rng, (a, b)| {
-		if a > b {
+		if F64.is_nan(a)
+			or F64.is_nan(b)
+			or F64.is_infinite(a)
+			or F64.is_infinite(b)
+			or a > b
+			or F64.is_infinite(b - a) {
 			return Err(InvalidBounds)
 		}
 		(random_f64, next_state) = uniform(rng)
-		(min, max) = (F64.min(a, b), F64.max(a, b))
-		rescaled_f64 = min + (max - min) * random_f64
+		rescaled_f64 = a + (b - a) * random_f64
 		Ok((rescaled_f64, next_state))
 	}
 
-	## Uniform integer in a bounded range [a, b)
-	## Uses U128 ranges from a U64 sampling.
+	## Uniform U64 in [a, b).
+	## Rejects a >= b and gives up after 1000 rejected draws.
 	bounded_integer : RandomState(state), (U64, U64) -> Try((U64, RandomState(state)), [InvalidBounds, MaxRecursion])
 	bounded_integer = |rng, (a, b)| {
 		if a >= b {
@@ -64,8 +79,7 @@ Distribution(state) :: {}.{
 		helper(rng, 0)
 	}
 
-	## Bernouilli distribution
-	## Uses the U64 distribution and separates the range [0, 2^64 - 1] in two portions based on the probability.
+	## True with probability p. p must be in [0, 1].
 	bernouilli : RandomState(state), F64 -> Try((Bool, RandomState(state)), [InvalidProbability])
 	bernouilli = |rng, p| {
 		if is_invalid_probability(p) {
@@ -78,8 +92,8 @@ Distribution(state) :: {}.{
 		Ok((acceptance, next_state))
 	}
 
-	## Binomial distribution
-	## Succession of bernouilli trials
+	## Number of successes in n independent Bernoulli(p) trials.
+	## n must be at least 1.
 	binomial : RandomState(state), (F64, U64) -> Try((U64, RandomState(state)), [InvalidProbability, InvalidTrialsNumber])
 	binomial = |rng, (p, n)| {
 		if is_invalid_probability(p) {
@@ -128,8 +142,9 @@ Distribution(state) :: {}.{
 		}
 	}
 
-	## This isn't the most performant implementation (requires on average 1/p draws of Bernouilli)
-	## However the inverse CDF method requires an F64 and would lead to precision cutoff in the long-tail part of the distribution.
+	## Exact geometric sample using Bernoulli trials.
+	## Number of trials until the first success, starting at 1.
+	## Rejects p = 0. Average cost is 1/p draws.
 	geometric_exact : RandomState(state), F64 -> Try((U64, RandomState(state)), [InvalidProbability])
 	geometric_exact = |rng, p| {
 		if is_invalid_probability(p) or p == 0.0 {
@@ -158,11 +173,4 @@ u64_to_f64 = |x| {
 ## Checks that a probability is valid and between [0, 1]
 is_invalid_probability = |p| {
 	F64.is_nan(p) or p < 0.0 or p > 1.0
-}
-
-## Exponential of a float
-## Uses the built-in Euler number and power operation
-exp : F64 -> F64
-exp = |x| {
-	F64.pow(F64.e, x)
 }
