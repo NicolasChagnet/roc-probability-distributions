@@ -22,7 +22,7 @@ app [main!] {
 }
 ```
 
-Open the [v0.1.0 release](https://github.com/NicolasChagnet/roc-probability-distributions/releases/tag/v0.1.0), copy the `.tar.zst` asset URL, and replace `<bundle-hash>`. Roc requires the bundle filename to be its content hash, so keep the full hash in the URL. CI uploads the bundle as the `package-bundle` artifact on main and pull requests. The Release workflow uploads `release-bundle` and publishes the same file.
+Open the [v0.1.0 release](https://github.com/NicolasChagnet/roc-probability-distributions/releases/tag/v0.1.0), copy the `.tar.zst` asset URL, and replace `<bundle-hash>`. 
 
 Wrap the backend once, then thread the returned state:
 
@@ -45,10 +45,6 @@ main! = |_args| {
 ```
 
 `examples/roc_prng.roc` and `examples/roc_random.roc` are complete runnable versions that draw from every distribution.
-
-The API uses the inverse CDF where practical. `geometric` and `geometric_exact` return the number of trials until the first success, so their support starts at 1. `binomial` requires `n >= 1`. `bounded_uniform` requires finite bounds with a finite difference. `bounded_integer` gives up after 1000 rejected draws with `MaxRecursion`.
-
-`wprng.Log` exposes `ln` and `log(base, x)` for F64. `ln` is within 1 ulp of the correctly rounded value. `log` divides two logarithms, so it can be a few ulp off.
 
 ## Roadmap
 
