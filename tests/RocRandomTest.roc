@@ -2,7 +2,7 @@ RocRandomTest := [].{}
 
 import random.Random as Pcg
 import wprng.RandomState
-import Draw exposing [draw, to_unit_f64]
+import Draw exposing [draw, draw_uniforms]
 
 generator : Pcg.Generator(U64)
 generator = Pcg.u64
@@ -50,18 +50,17 @@ expect {
 	a == b and a != c
 }
 
-# 1000 U64 draws, mapped to [0, 1), must average near 0.5 and cover every tenth.
+# 1000 uniform draws must average near 0.5 and cover every tenth.
 expect {
-	(values, _) = draw(from_seed(7), 1000)
-	uniforms = values.map(to_unit_f64)
-	total = uniforms.iter().fold(0.0, |sum, value| sum + value)
+	(values, _) = draw_uniforms(from_seed(7), 1000)
+	total = values.iter().fold(0.0, |sum, value| sum + value)
 	mean = total / 1000.0
 	bucket_counts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(
 		|bucket| {
-			uniforms.count_if(|value| (value * 10.0).to_u64_wrap() == bucket)
+			values.count_if(|value| (value * 10.0).to_u64_wrap() == bucket)
 		},
 	)
-	uniforms.all(|value| value >= 0.0 and value < 1.0)
+	values.all(|value| value >= 0.0 and value < 1.0)
 		and mean > 0.45
 		and mean < 0.55
 		and bucket_counts.all(|count| count > 50)

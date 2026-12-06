@@ -1,3 +1,4 @@
+import wprng.Distribution
 import wprng.RandomState
 
 Draw := [].{
@@ -8,16 +9,21 @@ Draw := [].{
 		(0..<count).iter().fold(
 			([], rng),
 			|(values, rng0), _| {
-				{ value, state: rng1 } = RandomState.next(rng0)
+				(value, rng1) = Distribution.u64(rng0)
 				(values.append(value), rng1)
 			},
 		)
 	}
 
-	## Map a U64 to a uniform F64 in [0, 1) using its top 53 bits.
-	##
-	## The package derives F64 values from U64 draws; tests use this to check the
-	## resulting distribution without relying on any PRNG backend's float conversion.
-	to_unit_f64 : U64 -> F64
-	to_unit_f64 = |value| value.shr_wrap(11).to_f64() / 9007199254740992.0
+	## Draw `count` uniform F64 values in [0, 1), returning them with the advanced state.
+	draw_uniforms : RandomState(state), U64 -> (List(F64), RandomState(state))
+	draw_uniforms = |rng, count| {
+		(0..<count).iter().fold(
+			([], rng),
+			|(values, rng0), _| {
+				(value, rng1) = Distribution.uniform(rng0)
+				(values.append(value), rng1)
+			},
+		)
+	}
 }
