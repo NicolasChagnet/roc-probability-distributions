@@ -1,1 +1,1 @@
-package [Distribution, RandomState] {}
+package [Distribution, Log, RandomState] {}

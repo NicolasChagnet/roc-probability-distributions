@@ -60,6 +60,12 @@ expect {
 	}
 }
 
+# Equal bounds are allowed and return that bound.
+expect {
+	(value, _) = unwrap(Distribution.bounded_uniform(from_seed(1), (2.5, 2.5)))
+	value == 2.5
+}
+
 # The smallest draw maps to the lower bound; the largest stays below the upper bound.
 expect {
 	(least, _) = unwrap(Distribution.bounded_uniform(scripted([0]), (-2.5, 7.5)))
@@ -132,6 +138,15 @@ expect {
 		),
 	)
 	value == 18446744073709551614
+}
+
+# A state that always rejects hits the recursion limit.
+expect {
+	always_max = RandomState.from(0, |_| { value: 18446744073709551615, state: 0 })
+	match Distribution.bounded_integer(always_max, (0, 3)) {
+		Err(MaxRecursion) => 1 == 1
+		_ => 1 == 0
+	}
 }
 
 bounded_integers : RandomState(state), U64, (U64, U64) -> List(U64)
@@ -212,4 +227,195 @@ expect {
 	values = bernouilli_outcomes(from_seed(42), 10000, 0.25)
 	successes = values.count_if(|value| value)
 	(values.len() == 10000) and successes > 2350 and successes < 2650
+}
+
+binomial_outcomes : RandomState(state), U64, (F64, U64) -> List(U64)
+binomial_outcomes = |rng, count, params| {
+	(values, _) = (0..<count).iter().fold(
+		([], rng),
+		|(acc, rng0), _| {
+			match Distribution.binomial(rng0, params) {
+				Ok((value, rng1)) => (acc.append(value), rng1)
+				Err(_) => (acc, rng0)
+			}
+		},
+	)
+	values
+}
+
+# Binomial rejects invalid probabilities and zero trials.
+expect {
+	negative = Distribution.binomial(from_seed(1), (-0.5, 10))
+	too_large = Distribution.binomial(from_seed(1), (1.5, 10))
+	nan = Distribution.binomial(from_seed(1), (0.0 / 0.0, 10))
+	zero_trials = Distribution.binomial(from_seed(1), (0.5, 0))
+	match (negative, too_large, nan, zero_trials) {
+		(Err(InvalidProbability), Err(InvalidProbability), Err(InvalidProbability), Err(InvalidTrialsNumber)) => {
+			1 == 1
+		}
+		_ => 1 == 0
+	}
+}
+
+# Binomial performs exactly n trials and advances the state between them.
+expect {
+	(result, rng1) = unwrap(
+		Distribution.binomial(
+			scripted([0, 9223372036854775808, 1, 9223372036854775808, 42]),
+			(0.5, 4),
+		),
+	)
+	(next, _) = Distribution.u64(rng1)
+	result == 2 and next == 42
+}
+
+# p = 0 never succeeds and p = 1 always succeeds.
+expect {
+	(never, _) = unwrap(Distribution.binomial(from_seed(42), (0.0, 100)))
+	(always, _) = unwrap(Distribution.binomial(from_seed(42), (1.0, 100)))
+	never == 0 and always == 100
+}
+
+# 1,000 binomial draws with n = 20 and p = 0.25 average n * p = 5.
+expect {
+	values = binomial_outcomes(from_seed(42), 1000, (0.25, 20))
+	total = values.iter().fold(0, |sum, value| sum + value)
+	mean = U64.to_f64(total) / 1000.0
+	(values.len() == 1000)
+		and values.all(|value| value <= 20)
+		and mean > 4.7
+		and mean < 5.3
+}
+
+geometric_values : RandomState(state), U64, F64 -> List(U64)
+geometric_values = |rng, count, p| {
+	(values, _) = (0..<count).iter().fold(
+		([], rng),
+		|(acc, rng0), _| {
+			match Distribution.geometric(rng0, p) {
+				Ok((value, rng1)) => (acc.append(value), rng1)
+				Err(_) => (acc, rng0)
+			}
+		},
+	)
+	values
+}
+
+geometric_exact_values : RandomState(state), U64, F64 -> List(U64)
+geometric_exact_values = |rng, count, p| {
+	(values, _) = (0..<count).iter().fold(
+		([], rng),
+		|(acc, rng0), _| {
+			match Distribution.geometric_exact(rng0, p) {
+				Ok((value, rng1)) => (acc.append(value), rng1)
+				Err(_) => (acc, rng0)
+			}
+		},
+	)
+	values
+}
+
+# Geometric rejects invalid probabilities, including zero.
+expect {
+	negative = Distribution.geometric(from_seed(1), -0.5)
+	too_large = Distribution.geometric(from_seed(1), 1.5)
+	nan = Distribution.geometric(from_seed(1), 0.0 / 0.0)
+	zero = Distribution.geometric(from_seed(1), 0.0)
+	match (negative, too_large, nan, zero) {
+		(Err(InvalidProbability), Err(InvalidProbability), Err(InvalidProbability), Err(InvalidProbability)) => {
+			1 == 1
+		}
+		_ => 1 == 0
+	}
+}
+
+# Geometric exact rejects invalid probabilities, including zero.
+expect {
+	negative = Distribution.geometric_exact(from_seed(1), -0.5)
+	too_large = Distribution.geometric_exact(from_seed(1), 1.5)
+	nan = Distribution.geometric_exact(from_seed(1), 0.0 / 0.0)
+	zero = Distribution.geometric_exact(from_seed(1), 0.0)
+	match (negative, too_large, nan, zero) {
+		(Err(InvalidProbability), Err(InvalidProbability), Err(InvalidProbability), Err(InvalidProbability)) => {
+			1 == 1
+		}
+		_ => 1 == 0
+	}
+}
+
+# p = 1 succeeds immediately without drawing a uniform value.
+expect {
+	(first, _) = Distribution.u64(from_seed(42))
+	(value, rng1) = unwrap(Distribution.geometric(from_seed(42), 1.0))
+	(next, _) = Distribution.u64(rng1)
+	value == 1 and next == first
+}
+
+# geometric_exact with p = 1 succeeds on the first trial and consumes one draw.
+expect {
+	(_, rng1) = Distribution.u64(from_seed(42))
+	(second, _) = Distribution.u64(rng1)
+	(value, rng2) = unwrap(Distribution.geometric_exact(from_seed(42), 1.0))
+	(next, _) = Distribution.u64(rng2)
+	value == 1 and next == second
+}
+
+# The inverse CDF maps U = 0, 0.5, 0.75, 0.875 to 1, 2, 3, 4.
+expect {
+	rng0 = scripted(
+		[0, 9223372036854775808, 13835058055282163712, 16140901064495857664],
+	)
+	(first, rng1) = unwrap(Distribution.geometric(rng0, 0.5))
+	(second, rng2) = unwrap(Distribution.geometric(rng1, 0.5))
+	(third, rng3) = unwrap(Distribution.geometric(rng2, 0.5))
+	(fourth, _) = unwrap(Distribution.geometric(rng3, 0.5))
+	[first, second, third, fourth] == [1, 2, 3, 4]
+}
+
+# Two failures then a success return 3 and consume exactly three draws.
+expect {
+	(result, rng1) = unwrap(
+		Distribution.geometric_exact(
+			scripted([9223372036854775808, 9223372036854775808, 0, 42]),
+			0.5,
+		),
+	)
+	(next, _) = Distribution.u64(rng1)
+	result == 3 and next == 42
+}
+
+# A tiny p and a large U exceed the U64 range.
+expect {
+	match Distribution.geometric(scripted([18446744073709551615]), 1e-20) {
+		Err(ComputationError) => 1 == 1
+		_ => 1 == 0
+	}
+}
+
+# 10,000 geometric draws with p = 0.25 average 1 / p = 4 and start at 1.
+expect {
+	values = geometric_values(from_seed(42), 10000, 0.25)
+	total = values.iter().fold(0, |sum, value| sum + value)
+	mean = U64.to_f64(total) / 10000.0
+	ones = values.count_if(|value| value == 1)
+	(values.len() == 10000)
+		and values.all(|value| value >= 1)
+		and mean > 3.85
+		and mean < 4.15
+		and ones > 2350
+		and ones < 2650
+}
+
+# 10,000 exact geometric draws with p = 0.5 average 1 / p = 2.
+expect {
+	values = geometric_exact_values(from_seed(42), 10000, 0.5)
+	total = values.iter().fold(0, |sum, value| sum + value)
+	mean = U64.to_f64(total) / 10000.0
+	ones = values.count_if(|value| value == 1)
+	(values.len() == 10000)
+		and values.all(|value| value >= 1)
+		and mean > 1.93
+		and mean < 2.07
+		and ones > 4850
+		and ones < 5150
 }

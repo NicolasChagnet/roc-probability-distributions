@@ -9,14 +9,16 @@ From this package's perspective, all the backend needs to do is implement a gene
 
 Plans for distributions implementations:
 
-- [  ] Bernouilli
-- [  ] Binomial
-- [  ] Poisson
-- [  ] Exponential
-- [  ] Gaussian
-- [  ] Uniform [0, 1)
-- [  ] Bounded uniform [a, b)
-- [  ] Uniform weighted choice
+- [x] Bernouilli
+- [x] Binomial
+- [ ] Poisson
+- [ ] Exponential
+- [ ] Gaussian
+- [x] Geometric
+- [x] Uniform [0, 1)
+- [x] Bounded uniform [a, b)
+- [x] Bounded integer [a, b)
+- [ ] Uniform weighted choice
 
 **Note:** A few backend for PRNG already implement a few basic distributions such as uniform and bounded uniform. However, as part of the agnostic property of this package, we only assume a _good_ base PRNG generator for `U64` numbers, and nothing else.
 
@@ -37,10 +39,13 @@ Sample results from an Apple M1 Pro with Roc 0.1.0:
 | `uniform` | 1.1 |
 | `bounded_uniform` | 1.1 |
 | `bounded_integer`, range `[0, 10)` | 1.1 |
-| `bounded_integer`, range just above 2^63 | 9.9 |
+| `bounded_integer`, range just above 2^63 | 9.8 |
 | `bernouilli`, p = 0.5 | 1.3 |
+| `binomial`, p = 0.5, n = 10 | 6.1 |
+| `geometric`, p = 0.5 | 13.1 |
+| `geometric_exact`, p = 0.5 | 8.8 |
 
-The `u64`, `uniform`, `bounded_uniform`, and `bounded_integer` calls cost the same as one raw PRNG step within noise. `bernouilli` costs about 0.5 ns/draw more than the backend's own `bool`. A range that rejects about half of all draws costs about 9x more, which matches the backend's `u64_below` for the same range. That cost comes from rejection sampling, not from this package's abstractions.
+The `u64`, `uniform`, `bounded_uniform`, and `bounded_integer` calls cost the same as one raw PRNG step within noise. `bernouilli` costs about 0.5 ns/draw more than the backend's own `bool`. A range that rejects about half of all draws costs about 9x more, which matches the backend's `u64_below` for the same range. That cost comes from rejection sampling, not from this package's abstractions. `binomial` runs ten Bernoulli trials per draw. `geometric` evaluates two logarithms. `geometric_exact` averages two Bernoulli trials at p = 0.5.
 
 Rerun `just bench` on your machine. Timings below roughly 0.2 ns/draw are noise.
 

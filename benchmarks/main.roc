@@ -176,6 +176,42 @@ loop_bernouilli = |rng0, count| {
 	)
 }
 
+loop_binomial = |rng0, count| {
+	(0..<count).iter().fold(
+		(0, rng0),
+		|(sink, rng), _| {
+			match Distribution.binomial(rng, (0.5, 10)) {
+				Ok((value, next)) => (U64.bitwise_xor(sink, value), next)
+				Err(_) => (sink, rng)
+			}
+		},
+	)
+}
+
+loop_geometric = |rng0, count| {
+	(0..<count).iter().fold(
+		(0, rng0),
+		|(sink, rng), _| {
+			match Distribution.geometric(rng, 0.5) {
+				Ok((value, next)) => (U64.bitwise_xor(sink, value), next)
+				Err(_) => (sink, rng)
+			}
+		},
+	)
+}
+
+loop_geometric_exact = |rng0, count| {
+	(0..<count).iter().fold(
+		(0, rng0),
+		|(sink, rng), _| {
+			match Distribution.geometric_exact(rng, 0.5) {
+				Ok((value, next)) => (U64.bitwise_xor(sink, value), next)
+				Err(_) => (sink, rng)
+			}
+		},
+	)
+}
+
 # --- Timing ------------------------------------------------------------------
 
 # One timed run: returns the elapsed nanoseconds, the sink, and the advanced
@@ -275,6 +311,13 @@ main! = |_args| {
 		loop_bounded_integer_worst,
 	)
 	bernouilli = bench!("bernouilli p=0.5", from_seed(seed), loop_bernouilli)
+	binomial = bench!("binomial p=0.5 n=10", from_seed(seed), loop_binomial)
+	geometric = bench!("geometric p=0.5", from_seed(seed), loop_geometric)
+	geometric_exact = bench!(
+		"geometric_exact p=0.5",
+		from_seed(seed),
+		loop_geometric_exact,
+	)
 
 	rows = [
 		floor,
@@ -288,6 +331,9 @@ main! = |_args| {
 		bounded_integer,
 		bounded_integer_worst,
 		bernouilli,
+		binomial,
+		geometric,
+		geometric_exact,
 	]
 	checksum = rows.iter().fold(0, |acc, row| U64.bitwise_xor(acc, row.sink))
 
@@ -311,6 +357,9 @@ main! = |_args| {
 	_ = print_row!(bounded_integer, raw.nanos)?
 	_ = print_row!(bounded_integer_worst, raw.nanos)?
 	_ = print_row!(bernouilli, raw.nanos)?
+	_ = print_row!(binomial, raw.nanos)?
+	_ = print_row!(geometric, raw.nanos)?
+	_ = print_row!(geometric_exact, raw.nanos)?
 	_ = Stdout.line!("")?
 	Stdout.line!("checksum ${U64.to_str(checksum)}")
 }
